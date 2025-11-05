@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-s8">
+  <title>LærbarXR Session Player</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <style>
+    body { 
+      margin: 0; 
+      overflow: hidden; 
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; 
+      background: #f0f2f5; 
+      color: #333;
+    }
+    #overlay { 
+      position: absolute; 
+      top: 0; 
+      left: 0; 
+      width: 100%; 
+      height: 100%; 
+      display: flex; 
+      flex-direction: column; 
+      justify-content: center; 
+      align-items: center; 
+      z-index: 9000;
+      padding: 20px;
+      box-sizing: border-box;
+      text-align: center;
+    }
+    .card {
+      background: rgba(255,255,255,0.95);
+      border-radius: 16px;
+      padding: 24px 32px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+      max-width: 400px;
+      width: 100%;
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 24px;
+      color: #000;
+    }
+    #file-select { 
+      display: inline-block;
+      padding: 14px 28px; 
+      font-size: 16px; 
+      background: #007aff; 
+      color: white; 
+      border: none; 
+      border-radius: 12px; 
+      box-shadow: 0 4px 12px rgba(0,122,255,0.2); 
+      cursor: pointer; 
+      transition: all 0.2s; 
+      font-weight: 600;
+      margin-bottom: 20px;
+    }
+    #file-select:hover { 
+      transform: translateY(-2px); 
+      background: #006ae0;
+      box-shadow: 0 6px 16px rgba(0,122,255,0.3); 
+    }
+    #file-input { display: none; }
+    
+    #session-info {
+      font-size: 16px;
+      color: #555;
+      margin-bottom: 24px;
+      font-weight: 500;
+      min-height: 24px;
+    }
+
+    /* --- NEW JOIN CODE STYLES --- */
+    #join-code-section {
+      display: none; /* Hidden by default */
+      margin: 20px 0;
+      border-top: 1px solid #e0e0e0;
+      padding-top: 20px;
+    }
+    #join-code-display {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      font-size: 32px;
+      font-weight: 700;
+      color: #007aff;
+      letter-spacing: 5px;
+      margin-bottom: 15px;
+    }
+    #join-code-input {
+      width: 100%;
+      padding: 12px;
+      font-size: 20px;
+      text-align: center;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      box-sizing: border-box;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      font-weight: 600;
+    }
+    #join-code-input:focus {
+      border-color: #007aff;
+      outline: none;
+    }
+    #join-code-status {
+      width: 32px;
+      height: 32px;
+      margin: 12px auto 0;
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      transition: all 0.2s;
+    }
+    #join-code-status.online {
+      /* Embedded green lightning bolt SVG */
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2334C759'%3E%3Cpath d='M11 21.0354C11.4142 21.0354 11.75 20.6996 11.75 20.2854V12.0354H14.463C14.9026 12.0354 15.1229 11.5302 14.8217 11.1969L8.45514 3.96148C8.17961 3.65544 7.72759 3.8641 7.72759 4.28848V12.0354H5.03702C4.59738 12.0354 4.37706 12.5407 4.67828 12.8739L11.0449 20.1093C11.3204 20.4154 11.7724 20.2067 11.7724 19.7823V12.0354H11V21.0354Z'/%3E%3C/svg%3E");
+      transform: scale(1.1);
+    }
+    /* --- END NEW STYLES --- */
+
+    #start-button { 
+      padding: 15px 28px; 
+      font-size: 18px; 
+      background: #34c759; 
+      color: white; 
+      border: none; 
+      border-radius: 12px; 
+      box-shadow: 0 4px 12px rgba(52,199,89,0.2); 
+      cursor: pointer; 
+      transition: all 0.2s; 
+      font-weight: 600;
+      width: 100%;
+      margin-top: 10px; /* Added margin */
+    }
+    #start-button:hover { 
+      transform: translateY(-2px); 
+      background: #2ca94c;
+      box-shadow: 0 6px 16px rgba(52,199,89,0.3);
+    }
+    #start-button:disabled {
+      background: #e0e0e0;
+      color: #999;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    #status { 
+      position: fixed; 
+      bottom: 40px; 
+      left: 50%; 
+      transform: translateX(-50%); 
+      background: rgba(0,0,0,0.7); 
+      color: white; 
+      padding: 12px 24px; 
+      border-radius: 16px; 
+      font-size: 16px; 
+      font-weight: 500; 
+      display: none; 
+      z-index: 9999; 
+      transition: opacity 0.3s;
+    }
+    .exit-xr { 
+      position: fixed; 
+      top: 20px; 
+      right: 20px; 
+      background: rgba(255,255,255,0.8); 
+      color: black; 
+      border: none; 
+      border-radius: 50%; 
+      width: 46px; 
+      height: 46px; 
+      display: none; 
+      align-items: center; 
+      justify-content: center; 
+      font-size: 24px; 
+      cursor: pointer; 
+      z-index: 9999;
+      font-weight: bold;
+      line-height: 1;
+    }
+    .xr-active .exit-xr { display: flex; }
+    .xr-active #overlay { display: none; }
+    video { display: none; } /* Video element is just for texture, not display */
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.module.js" type="module"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body>
+  <video id="video" playsinline crossorigin="anonymous" loop></video>
+
+  <div id="overlay">
+    <div class="card">
+      <h1>LærbarXR Player</h1>
+      <label id="file-select" for="file-input">Upload LærbarXR Session (.zip)</label>
+      <input type="file" id="file-input" accept=".zip">
+      
+      <div id="session-info">No session loaded</div>
+      
+      <div id="join-code-section">
+        <div id="join-code-display">QJOXRL</div>
+        <input type="text" id="join-code-input" placeholder="Enter Join Code" maxlength="6">
+        <div id="join-code-status"></div>
+      </div>
+      <button id="start-button" disabled>Start Session</button>
+    </div>
+  </div>
+
+  <button class="exit-xr" id="exit-xr" aria-label="Exit XR">×</button>
+  <div id="status"></div>
+
+  <script type="module">
+    // Import Three.js
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.module.js';
+
+    // --- Global Variables ---
+    let camera, scene, renderer, xrSession = null;
+    let videoElement, videoTexture, videoMaterial, videoMesh;
+    let sphereGeometry360;
+    
+    // Gaze control
+    let raycaster, reticle, clock;
+    let gazeTimer = 0;
+    let lastIntersectedChoice = null;
+    const GAZE_TIME_THRESHOLD = 2.0; // 2 seconds to select
+
+    // Session management
+    let sessionData = null;       // Holds the parsed 'flow' JSON
+    let assetCache = {};          // Holds ObjectURLs for assets from the zip
+    let currentNode = null;
+    let choicePanel = new THREE.Group(); // Group to hold choice buttons
+    let textPanel = new THREE.Group();   // Group to hold text/image overlays
+    
+    // --- NEW Monitoring ---
+    let isMonitoringConnected = false;
+    const CORRECT_JOIN_CODE = "QJOXRL"; // The code to match. Change this as needed.
+
+    // Evaluation logging
+    let sessionLog = [];
+    let sessionStartTime = 0;
+
+    // --- Element Refs ---
+    const startButton = document.getElementById('start-button');
+    const fileInput = document.getElementById('file-input');
+    const sessionInfo = document.getElementById('session-info');
+    const statusElement = document.getElementById('status');
+    const exitButton = document.getElementById('exit-xr');
+    
+    // --- NEW Element Refs ---
+    const joinCodeSection = document.getElementById('join-code-section');
+    const joinCodeDisplay = document.getElementById('join-code-display');
+    const joinCodeInput = document.getElementById('join-code-input');
+    const joinCodeStatus = document.getElementById('join-code-status');
+
+    /**
+     * Initializes the entire application
+     */
+    function init() {
+      // Basic scene setup
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 20);
+      scene.add(camera); // Add camera to scene so we can add children to it
+      
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.xr.enabled = true;
+      renderer.setClearColor(0x000000, 1);
+      document.body.appendChild(renderer.domElement);
+
+      // --- Gaze Control Setup ---
+      raycaster = new THREE.Raycaster();
+      clock = new THREE.Clock();
+      
+      // Create a reticle (gaze cursor)
+      const reticleGeo = new THREE.RingGeometry(0.015, 0.02, 32);
+      const reticleMat = new THREE.MeshBasicMaterial({ 
+        color: 0xffffff, 
+        opacity: 0.7, 
+        transparent: true,
+        side: THREE.DoubleSide
+      });
+      reticle = new THREE.Mesh(reticleGeo, reticleMat);
+      
+      // Add a shrinking "progress" indicator inside the reticle
+      const gazeProgressGeo = new THREE.CircleGeometry(0.015, 32);
+      const gazeProgressMat = new THREE.MeshBasicMaterial({
+        color: 0x007aff,
+        opacity: 0.8,
+        transparent: true,
+        side: THREE.DoubleSide
+      });
+      const gazeProgress = new THREE.Mesh(gazeProgressGeo, gazeProgressMat);
+      gazeProgress.name = 'gazeProgress';
+      gazeProgress.scale.set(0, 0, 0); // Start hidden
+      reticle.add(gazeProgress);
+
+      reticle.position.z = -1; // Place 1 meter in front of the camera
+      camera.add(reticle);     // Attach reticle to camera
+      
+      // --- Video Player Setup ---
+      videoElement = document.getElementById('video');
+      videoTexture = new THREE.VideoTexture(videoElement);
+      videoTexture.minFilter = THREE.LinearFilter;
+      videoTexture.magFilter = THREE.LinearFilter;
+      videoTexture.format = THREE.RGBAFormat;
+      
+      // We assume all videos are 360 monoscopic for this player
+      sphereGeometry360 = new THREE.SphereGeometry(10, 64, 32, 0, Math.PI * 2, 0, Math.PI);
+      sphereGeometry360.scale(-1, 1, 1); // Invert geometry to see inside
+      
+      videoMaterial = new THREE.MeshBasicMaterial({
+        map: videoTexture,
+        side: THREE.FrontSide // Geometry is already inverted
+      });
+      
+      videoMesh = new THREE.Mesh(sphereGeometry360, videoMaterial);
+      videoMesh.rotation.y = -Math.PI / 2; // Orient video
+      scene.add(videoMesh);
+      
+      // Add our UI groups to the scene
+      scene.add(choicePanel);
+      scene.add(textPanel);
+      
+      // --- Event Listeners ---
+      window.addEventListener('resize', onWindowResize);
+      startButton.addEventListener('click', startXR);
+      exitButton.addEventListener('click', () => { if (xrSession) xrSession.end(); });
+      fileInput.addEventListener('change', handleFileSelect);
+      
+      // --- NEW Event Listener ---
+      joinCodeInput.addEventListener('input', handleJoinCodeInput);
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+    
+    /**
+     * Handles the user selecting a .zip file
+     */
+    async function handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      
+      sessionInfo.textContent = 'Loading session...';
+      startButton.disabled = true;
+      
+      // --- NEW: Reset join code UI ---
+      isMonitoringConnected = false;
+      joinCodeSection.style.display = 'none';
+      joinCodeStatus.className = '';
+      joinCodeInput.value = '';
+      joinCodeInput.disabled = false;
+      
+      // Reset caches
+      sessionData = null;
+      Object.keys(assetCache).forEach(url => URL.revokeObjectURL(url));
+      assetCache = {};
+
+      try {
+        const zip = await JSZip.loadAsync(file);
+        
+        // 1. Find and parse index.html to get the 'flow' data
+        const htmlFile = zip.file('index.html');
+        if (!htmlFile) {
+          throw new Error('index.html not found in zip file.');
+        }
+        
+        const htmlContent = await htmlFile.async('string');
+        // Find the 'const flow = {...};' line
+        const flowRegex = /const\s+flow\s*=\s*(\{[\s\S]*?\});/;
+        const match = htmlContent.match(flowRegex);
+        
+        if (!match || !match[1]) {
+          throw new Error('Could not find session data (const flow = ...) in index.html.');
+        }
+        
+        // We have the JSON string, now parse it
+        // We use Function to parse it, as it's a JS object literal, not strict JSON
+        sessionData = (new Function(`return ${match[1]}`))();
+
+        if (!sessionData || !sessionData.nodes || !sessionData.startNode) {
+          throw new Error('Session data is invalid.');
+        }
+        
+        // 2. Load all assets from the 'assets' folder into ObjectURLs
+        const assetsFolder = zip.folder('assets');
+        const assetFiles = [];
+        assetsFolder.forEach((relativePath, zipEntry) => {
+          assetFiles.push(
+            zipEntry.async('blob').then(blob => {
+              const url = URL.createObjectURL(blob);
+              // We store the asset by its original name (e.g., "my_video.mp4")
+              assetCache[zipEntry.name.split('/').pop()] = url; 
+            })
+          );
+        });
+        
+        await Promise.all(assetFiles);
+        
+        // 3. Update UI
+        sessionInfo.textContent = `Loaded: ${sessionData.title}`;
+        updateStatus('Session loaded successfully!');
+        
+        // --- NEW: Show Join Code section ---
+        // Instead of enabling start button, we show the join code section
+        joinCodeDisplay.textContent = CORRECT_JOIN_CODE;
+        joinCodeSection.style.display = 'block';
+        joinCodeInput.focus();
+        // The start button remains DISABLED until code is entered.
+        // startButton.disabled = false; // This line is REMOVED
+
+      } catch (err) {
+        console.error('Failed to load session:', err);
+        sessionInfo.textContent = 'Error loading session.';
+        updateStatus(`Error: ${err.message}`, true);
+        joinCodeSection.style.display = 'none'; // Hide on error
+      }
+    }
+    
+    /**
+     * --- NEW FUNCTION ---
+     * Handles user input in the join code field
+     */
+    function handleJoinCodeInput() {
+      const enteredCode = joinCodeInput.value.toUpperCase();
+      if (enteredCode === CORRECT_JOIN_CODE) {
+        // Correct code
+        isMonitoringConnected = true;
+        joinCodeStatus.className = 'online';
+        startButton.disabled = false; // ENABLE the start button
+        joinCodeInput.disabled = true; // Lock the input
+        updateStatus('Monitoring connected!');
+      } else {
+        // Incorrect code
+        isMonitoringConnected = false;
+        joinCodeStatus.className = '';
+        startButton.disabled = true; // Keep button disabled
+      }
+    }
+    
+    /**
+     * Starts the WebXR session
+     */
+    function startXR() {
+      if (!sessionData) {
+        updateStatus('No session loaded.', true);
+        return;
+      }
+      
+      // --- NEW CHECK ---
+      if (!isMonitoringConnected) {
+        updateStatus('Please enter the correct join code.', true);
+        return;
+      }
+      
+      navigator.xr.requestSession('immersive-vr', {
+        optionalFeatures: ['local-floor']
+      })
+      .then(onSessionStarted)
+      .catch(err => {
+        updateStatus(`Failed to start VR: ${err.message}`, true);
+      });
+    }
+    
+    /**
+     * Called when the XR session successfully begins
+     */
+    function onSessionStarted(session) {
+      xrSession = session;
+      document.body.classList.add('xr-active');
+      
+      renderer.xr.setReferenceSpaceType('local');
+      renderer.xr.setSession(session);
+      
+      renderer.setAnimationLoop(render);
+      
+      session.addEventListener('end', onSessionEnd);
+      
+      // --- Initialize Session ---
+      sessionStartTime = performance.now();
+      sessionLog = [{
+        action: 'session_start',
+        title: sessionData.title,
+        join_code: CORRECT_JOIN_CODE, // Log the code used
+        timestamp: sessionStartTime
+      }];
+      
+      // Find and load the first node
+      currentNode = sessionData.nodes.find(n => n.id === sessionData.startNode);
+      if (currentNode) {
+        loadNode(currentNode);
+      } else {
+        console.error('Start node not found!');
+        updateStatus('Error: Start node not found.', true);
+        session.end();
+      }
+    }
+
+    /**
+     * Called when the XR session ends (by user or programmatically)
+     */
+    function onSessionEnd() {
+      document.body.classList.remove('xr-active');
+      renderer.setAnimationLoop(null);
+      xrSession = null;
+
+      // Clean up scene
+      videoElement.pause();
+      videoElement.src = '';
+      clearChoicePanel();
+      clearTextPanel();
+
+      // Only generate report if the session was actually started
+      if (sessionLog.length > 1) { // More than just 'session_start'
+        // Add end event
+        sessionLog.push({
+          action: 'session_end',
+          timestamp: performance.now(),
+          total_duration_sec: (performance.now() - sessionStartTime) / 1000
+        });
+        
+        // Generate and download evaluation data
+        try {
+          const reportData = JSON.stringify(sessionLog, null, 2);
+          const blob = new Blob([reportData], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${sessionData.title.replace(/[^a-z0-9]/gi, '_')}_evaluation.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          updateStatus('Session ended. Evaluation data downloaded.');
+        } catch (err) {
+          console.error('Failed to generate report:', err);
+          updateStatus('Session ended. Failed to download report.', true);
+        }
+      }
+
+      // Reset for next session
+      sessionLog = [];
+      sessionStartTime = 0;
+      currentNode = null;
+      
+      // --- NEW: Reset join code UI ---
+      // This prepares the UI for a new file upload
+      isMonitoringConnected = false;
+      joinCodeSection.style.display = 'none';
+      joinCodeStatus.className = '';
+      joinCodeInput.value = '';
+      joinCodeInput.disabled = false;
+      startButton.disabled = true;
+      sessionInfo.textContent = 'No session loaded';
+    }
+    
+    /**
+     * Loads a specific node's content into the scene
+     * @param {object} node - The node object from sessionData
+     */
+    function loadNode(node) {
+      console.log('Loading node:', node.title);
+      sessionLog.push({
+        action: 'node_start',
+        node_id: node.id,
+        node_title: node.title,
+        node_type: node.type,
+        timestamp: performance.now()
+      });
+
+      // --- 1. Clear old content ---
+      clearChoicePanel();
+      clearTextPanel();
+      videoElement.pause();
+      videoMesh.visible = false;
+      
+      // --- 2. Load Video ---
+      if (node.video) {
+        const videoAsset = sessionData.assets.videos.find(v => v.id === node.video);
+        if (videoAsset && assetCache[videoAsset.name]) {
+          videoElement.src = assetCache[videoAsset.name];
+          videoElement.play().catch(e => console.warn("Video play failed:", e));
+          videoMesh.visible = true;
+        } else {
+          console.warn(`Video asset "${node.video}" not found in cache.`);
+        }
+      }
+      
+      // --- 3. Load Text ---
+      if (node.text) {
+        const textMesh = createTextPlane(node.text, {
+          fontSize: 32,
+          width: 512,
+          height: 256,
+          backgroundColor: 'rgba(0, 0, 0, 0.6)',
+          textColor: 'white'
+        });
+        textMesh.position.set(0, 1, -2); // Position text
+        textPanel.add(textMesh);
+      }
+      
+      // --- 4. Load Question & Choices ---
+      if (node.question || (node.choices && node.choices.length > 0)) {
+        let yPos = 0.5;
+        
+        // Display question text
+        if (node.question) {
+          const questionMesh = createTextPlane(node.question, {
+            fontSize: 40,
+            width: 1024,
+            height: 128,
+            backgroundColor: 'rgba(0, 0, 0, 0.0)',
+            textColor: 'white',
+            fontWeight: 'bold'
+          });
+          questionMesh.position.set(0, yPos, -2.5);
+          questionMesh.scale.set(1.5, 1.5, 1.5);
+          textPanel.add(questionMesh); // Add question to text panel
+          yPos -= 0.4;
+        }
+
+        // Display choice buttons
+        if (node.choices && node.choices.length > 0) {
+          const buttonHeight = 0.2;
+          const buttonPadding = 0.05;
+          const totalHeight = node.choices.length * (buttonHeight + buttonPadding) - buttonPadding;
+          let startY = yPos - (totalHeight / 2) + (buttonHeight / 2);
+          
+          node.choices.forEach((choice, index) => {
+            const buttonMesh = createTextPlane(choice.label, {
+              fontSize: 36,
+              width: 512,
+              height: 128,
+              backgroundColor: 'rgba(0, 122, 255, 0.8)',
+              textColor: 'white'
+            });
+            
+            buttonMesh.scale.set(0.7, 0.3, 1);
+            buttonMesh.position.set(0, startY - index * (buttonHeight + buttonPadding), -2);
+            
+            // Store choice data on the mesh for the raycaster
+            buttonMesh.userData = {
+              isChoice: true,
+              choiceData: choice
+            };
+            
+            choicePanel.add(buttonMesh);
+          });
+        }
+      }
+      
+      // --- 5. Handle nodes with no choices ---
+      // If this node has a default nextNode and NO choices,
+      // automatically move to it after 'duration'.
+      if (node.nextNode && (!node.choices || node.choices.length === 0)) {
+        const duration = (node.duration || 5) * 1000; // Default 5 sec
+        setTimeout(() => {
+          // Only navigate if we are still on this node
+          if (currentNode.id === node.id) {
+            selectChoice({
+              label: 'auto-navigate',
+              target: node.nextNode
+            });
+          }
+        }, duration);
+      }
+    }
+    
+    /**
+     * Handles the logic for when a choice is selected (by gaze)
+     * @param {object} choice - The choice object from node.choices
+     */
+    function selectChoice(choice) {
+      console.log('Selected choice:', choice.label);
+      
+      // Reset gaze timer
+      gazeTimer = 0;
+      lastIntersectedChoice = null;
+      updateGazeProgress(0);
+      
+      // Log the choice
+      sessionLog.push({
+        action: 'choice_made',
+        node_id: currentNode.id,
+        choice_label: choice.label,
+        choice_correct: choice.correct,
+        target_node: choice.target,
+        timestamp: performance.now()
+      });
+
+      // Find the next node ID
+      // Priority: 1. Choice's target, 2. Node's default nextNode
+      let nextNodeId = choice.target || currentNode.nextNode;
+      
+      if (nextNodeId) {
+        const nextNode = sessionData.nodes.find(n => n.id === nextNodeId);
+        if (nextNode) {
+          // Check if this is the end
+          if (nextNode.type === 'end') {
+            loadNode(nextNode); // Load the end node (to log it)
+            endSession(); // This will log the end and exit XR
+          } else {
+            currentNode = nextNode;
+            loadNode(currentNode); // Load the next node
+          }
+        } else {
+          console.warn(`Next node ID "${nextNodeId}" not found. Ending session.`);
+          endSession();
+        }
+      } else {
+        // No next node specified anywhere, end the session
+        console.log('No next node. Ending session.');
+        endSession();
+      }
+    }
+    
+    /**
+     * Programmatically ends the session.
+     */
+    function endSession() {
+      if (xrSession) {
+        xrSession.end();
+      } else {
+        // Fallback if session isn't running for some reason
+        onSessionEnd();
+      }
+    }
+
+    /**
+     * The main render loop, called every frame
+     */
+    function render(timestamp, frame) {
+      const dt = clock.getDelta(); // Time since last frame
+      
+      handleGazeInteraction(dt);
+      
+      if (videoTexture) videoTexture.needsUpdate = true;
+      
+      renderer.render(scene, camera);
+    }
+
+    /**
+     * Handles all gaze-based raycasting and selection logic
+     * @param {number} dt - Delta time (time since last frame)
+     */
+    function handleGazeInteraction(dt) {
+      // Set the raycaster to point from the center of the camera
+      raycaster.setFromCamera({ x: 0, y: 0 }, camera);
+      
+      // Check for intersections with the choice buttons
+      const intersects = raycaster.intersectObjects(choicePanel.children);
+      
+      let intersectedChoice = null;
+      if (intersects.length > 0) {
+        // Find the first valid choice mesh
+        for (const intersect of intersects) {
+          if (intersect.object.userData.isChoice) {
+            intersectedChoice = intersect.object;
+            break;
+          }
+        }
+      }
+
+      if (intersectedChoice) {
+        // We are looking at a choice
+        if (lastIntersectedChoice === intersectedChoice) {
+          // Still looking at the same choice, increase timer
+          gazeTimer = Math.min(GAZE_TIME_THRESHOLD, gazeTimer + dt);
+          
+          if (gazeTimer >= GAZE_TIME_THRESHOLD) {
+            // --- SELECTION MADE ---
+            selectChoice(intersectedChoice.userData.choiceData);
+            // selectChoice resets timer and lastIntersectedChoice
+          }
+        } else {
+          // Switched to a new choice
+          gazeTimer = 0;
+          lastIntersectedChoice = intersectedChoice;
+        }
+        
+        // Update visual feedback
+        updateGazeProgress(gazeTimer / GAZE_TIME_THRESHOLD, intersectedChoice);
+
+      } else {
+        // Not looking at any choice
+        gazeTimer = 0;
+        lastIntersectedChoice = null;
+        updateGazeProgress(0); // Reset visual
+      }
+    }
+
+    /**
+     * Updates the gaze reticle's progress indicator
+     * @param {number} progress - A value from 0.0 to 1.0
+     * @param {THREE.Mesh} [targetMesh] - The mesh being gazed at
+     */
+    function updateGSazeProgress(progress, targetMesh = null) {
+      const progressIndicator = reticle.getObjectByName('gazeProgress');
+      if (progressIndicator) {
+        const scale = Math.max(0, Math.min(1, progress));
+        progressIndicator.scale.set(scale, scale, scale);
+      }
+      
+      // Optional: Highlight the button being gazed at
+      choicePanel.children.forEach(child => {
+        if (child.userData.isChoice) {
+          // This is a basic material, so we just change color
+          child.material.color.set(child === targetMesh ? 0x00A0FF : 0x007aff);
+        }
+      });
+    }
+
+    // --- Utility Functions ---
+
+    /**
+     * Removes all children from the choicePanel group
+     */
+    function clearChoicePanel() {
+      while (choicePanel.children.length > 0) {
+        const child = choicePanel.children[0];
+        choicePanel.remove(child);
+        // Dispose of geometry and material to free memory
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (child.material.map) child.material.map.dispose();
+          child.material.dispose();
+        }
+      }
+      gazeTimer = 0;
+      lastIntersectedChoice = null;
+    }
+
+    /**
+     * Removes all children from the textPanel group
+     */
+    function clearTextPanel() {
+      while (textPanel.children.length > 0) {
+        const child = textPanel.children[0];
+        textPanel.remove(child);
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (child.material.map) child.material.map.dispose();
+          child.material.dispose();
+        }
+      }
+    }
+
+    /**
+     * Creates a 3D plane mesh with text rendered on it
+     * @param {string} text - The text to display
+     * @param {object} options - Configuration for text rendering
+     * @returns {THREE.Mesh} A mesh with the text as its texture
+     */
+    function createTextPlane(text, options = {}) {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      
+      const width = options.width || 512;
+      const height = options.height || 128;
+      const fontSize = options.fontSize || 32;
+      const fontWeight = options.fontWeight || 'normal';
+      const textColor = options.textColor || 'white';
+      const backgroundColor = options.backgroundColor || 'rgba(0,0,0,0.5)';
+      const padding = 20;
+      
+      canvas.width = width;
+      canvas.height = height;
+
+      // Draw background
+      ctx.fillStyle = backgroundColor;
+      // Simple rounded-rect
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.lineTo(width - 10, 0);
+      ctx.quadraticCurveTo(width, 0, width, 10);
+      ctx.lineTo(width, height - 10);
+      ctx.quadraticCurveTo(width, height, width - 10, height);
+      ctx.lineTo(10, height);
+      ctx.quadraticCurveTo(0, height, 0, height - 10);
+      ctx.lineTo(0, 10);
+      ctx.quadraticCurveTo(0, 0, 10, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Draw text
+      ctx.fillStyle = textColor;
+      ctx.font = `${fontWeight} ${fontSize}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      
+      // Simple word wrap
+      const words = text.split(' ');
+      let lines = [];
+      let line = '';
+      
+      for(let n = 0; n < words.length; n++) {
+        let testLine = line + words[n] + ' ';
+        let metrics = ctx.measureText(testLine);
+        let testWidth = metrics.width;
+        if (testWidth > width - padding * 2 && n > 0) {
+          lines.push(line);
+          line = words[n] + ' ';
+        } else {
+          line = testLine;
+        }
+      }
+      lines.push(line);
+      
+      const lineHeight = fontSize * 1.2;
+      const startY = (height - (lines.length - 1) * lineHeight) / 2;
+
+      for (let i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i].trim(), width / 2, startY + (i * lineHeight) - (fontSize / 10));
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      const material = new THREE.MeshBasicMaterial({ 
+        map: texture, 
+        transparent: true,
+        side: THREE.DoubleSide
+      });
+      const geometry = new THREE.PlaneGeometry(width / 512, height / 512); // Scale down
+      const mesh = new THREE.Mesh(geometry, material);
+      
+      return mesh;
+    }
+
+    /**
+     * Shows a temporary status message
+     * @param {string} message - The text to display
+     * @param {boolean} [isError=false] - If true, show error styling
+     */
+    function updateStatus(message, isError = false) {
+      statusElement.textContent = message;
+      statusElement.style.display = 'block';
+      statusElement.style.background = isError ? 'rgba(255, 59, 48, 0.8)' : 'rgba(0,0,0,0.7)';
+      
+      setTimeout(() => { 
+        statusElement.style.display = 'none'; 
+      }, isError ? 5000 : 3000);
+    }
+    
+    // --- Start the application ---
+    init();
+  </script>
+</body>
+</html>
